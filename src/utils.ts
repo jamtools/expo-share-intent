@@ -138,6 +138,7 @@ export const parseShareIntent = (
                 height: file.height ? Number(file.height) : null,
                 size: file.fileSize ? Number(file.fileSize) : null,
                 duration: file.duration ? Number(file.duration) : null,
+                lastModified: file.lastModified ? Number(file.lastModified) : null,
               },
             ];
           }, [])

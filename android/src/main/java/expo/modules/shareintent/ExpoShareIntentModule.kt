@@ -70,6 +70,16 @@ class ExpoShareIntentModule : Module() {
             queryResult.moveToFirst()
             val fileName = queryResult.getString(queryResult.getColumnIndex(OpenableColumns.DISPLAY_NAME))
             val fileSize = queryResult.getString(queryResult.getColumnIndex(OpenableColumns.SIZE))
+
+            // Try to get last modified date from cursor
+            var lastModified: String? = null
+            val dateModifiedIndex = queryResult.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED)
+            if (dateModifiedIndex != -1) {
+                val dateModifiedSecs = queryResult.getLong(dateModifiedIndex)
+                if (dateModifiedSecs > 0) {
+                    lastModified = (dateModifiedSecs * 1000).toString()  // Convert to milliseconds
+                }
+            }
             queryResult.close()
 
             val mimeType = resolver.getType(uri)!!
@@ -99,6 +109,17 @@ class ExpoShareIntentModule : Module() {
                 mediaDuration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toInt().toString() ?: null
             }
 
+            // If lastModified wasn't available from cursor, try to get it from the copied file
+            if (lastModified == null) {
+                val filePath = instance?.getAbsolutePath(uri)
+                if (filePath != null) {
+                    val file = File(filePath)
+                    if (file.exists() && file.lastModified() > 0) {
+                        lastModified = file.lastModified().toString()
+                    }
+                }
+            }
+
             return mapOf(
                     "contentUri" to uri.toString(),
                     "filePath" to instance?.getAbsolutePath(uri),
@@ -107,7 +128,8 @@ class ExpoShareIntentModule : Module() {
                     "mimeType" to mimeType,
                     "width" to mediaWidth,
                     "height" to mediaHeight,
-                    "duration" to mediaDuration
+                    "duration" to mediaDuration,
+                    "lastModified" to lastModified
             )
         }
 

@@ -89,6 +89,7 @@ export type ShareIntentFile = {
   width: number | null;
   height: number | null;
   duration: number | null;
+  lastModified: number | null; // Unix timestamp in milliseconds
 };
 
 /**
@@ -103,6 +104,7 @@ export interface IosShareIntentFile {
   width: number | null;
   height: number | null;
   duration: number | null; // in ms
+  lastModified?: number; // Unix timestamp in milliseconds
 }
 
 /**
@@ -117,6 +119,7 @@ export interface AndroidShareIntentFile {
   width: number | null;
   height: number | null;
   duration: number | null; // in ms
+  lastModified?: string; // Unix timestamp in milliseconds (as string from native)
 }
 
 export type NativeShareIntent = AndroidShareIntent | IosShareIntent;

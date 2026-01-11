@@ -282,21 +282,22 @@ class ShareViewController: UIViewController {
           let fileName = self.getFileName(from: safeURL, type: .image)
           let fileExtension = self.getExtension(from: safeURL, type: .image)
           let fileSize = self.getFileSize(from: safeURL)
+          let lastModified = self.getLastModified(from: safeURL)
           let mimeType = safeURL.mimeType(ext: fileExtension)
           let newName = "\(UUID().uuidString).\(fileExtension)"
           let newPath = FileManager.default
             .containerURL(
               forSecurityApplicationGroupIdentifier: self.hostAppGroupIdentifier)!
             .appendingPathComponent(newName)
-          
+
           let copied = self.copyFile(at: safeURL, to: newPath)
-          
+
           if copied {
             self.sharedMedia.append(
               SharedMediaFile(
                 path: newPath.absoluteString, thumbnail: nil, fileName: fileName,
                 fileSize: fileSize, width: pixelWidth, height: pixelHeight, duration: nil,
-                mimeType: mimeType, type: .image))
+                mimeType: mimeType, type: .image, lastModified: lastModified))
           }
 
           // If this is the last item, save imagesData in userDefaults and redirect to host app
@@ -367,6 +368,7 @@ class ShareViewController: UIViewController {
           let fileName = self.getFileName(from: url, type: .video)
           let fileExtension = self.getExtension(from: url, type: .video)
           let fileSize = self.getFileSize(from: url)
+          let lastModified = self.getLastModified(from: url)
           let mimeType = url.mimeType(ext: fileExtension)
           let newName = "\(UUID().uuidString).\(fileExtension)"
           let newPath = FileManager.default
@@ -377,7 +379,8 @@ class ShareViewController: UIViewController {
           if copied {
             guard
               let sharedFile = self.getSharedMediaFile(
-                forVideo: newPath, fileName: fileName, fileSize: fileSize, mimeType: mimeType)
+                forVideo: newPath, fileName: fileName, fileSize: fileSize, mimeType: mimeType,
+                lastModified: lastModified)
             else {
               return
             }
@@ -434,10 +437,11 @@ class ShareViewController: UIViewController {
   }
 
   private func handleFileURL(content: NSExtensionItem, url: URL, index: Int) async {
-    // Always copy
+    // Always copy - capture lastModified before copying
     let fileName = self.getFileName(from: url, type: .file)
     let fileExtension = self.getExtension(from: url, type: .file)
     let fileSize = self.getFileSize(from: url)
+    let lastModified = self.getLastModified(from: url)
     let mimeType = url.mimeType(ext: fileExtension)
     let newName = "\(UUID().uuidString).\(fileExtension)"
     let newPath = FileManager.default
@@ -450,7 +454,7 @@ class ShareViewController: UIViewController {
         SharedMediaFile(
           path: newPath.absoluteString, thumbnail: nil, fileName: fileName,
           fileSize: fileSize, width: nil, height: nil, duration: nil, mimeType: mimeType,
-          type: .file))
+          type: .file, lastModified: lastModified))
     }
 
     if index == (content.attachments?.count)! - 1 {
@@ -542,6 +546,19 @@ class ShareViewController: UIViewController {
     }
   }
 
+  func getLastModified(from url: URL) -> Double? {
+    do {
+      let resources = try url.resourceValues(forKeys: [.contentModificationDateKey])
+      if let date = resources.contentModificationDate {
+        return date.timeIntervalSince1970 * 1000  // Convert to milliseconds
+      }
+      return nil
+    } catch {
+      NSLog("Error getting lastModified: \(error)")
+      return nil
+    }
+  }
+
   func copyFile(at srcURL: URL, to dstURL: URL) -> Bool {
     do {
       if FileManager.default.fileExists(atPath: dstURL.path) {
@@ -555,9 +572,9 @@ class ShareViewController: UIViewController {
     return true
   }
 
-  private func getSharedMediaFile(forVideo: URL, fileName: String, fileSize: Int?, mimeType: String)
-    -> SharedMediaFile?
-  {
+  private func getSharedMediaFile(
+    forVideo: URL, fileName: String, fileSize: Int?, mimeType: String, lastModified: Double? = nil
+  ) -> SharedMediaFile? {
     let asset = AVAsset(url: forVideo)
     let thumbnailPath = getThumbnailPath(for: forVideo)
     let duration = (CMTimeGetSeconds(asset.duration) * 1000).rounded()
@@ -576,7 +593,7 @@ class ShareViewController: UIViewController {
       return SharedMediaFile(
         path: forVideo.absoluteString, thumbnail: thumbnailPath.absoluteString, fileName: fileName,
         fileSize: fileSize, width: trackWidth, height: trackHeight, duration: duration,
-        mimeType: mimeType, type: .video)
+        mimeType: mimeType, type: .video, lastModified: lastModified)
     }
 
     var saved = false
@@ -596,7 +613,7 @@ class ShareViewController: UIViewController {
       ? SharedMediaFile(
         path: forVideo.absoluteString, thumbnail: thumbnailPath.absoluteString, fileName: fileName,
         fileSize: fileSize, width: trackWidth, height: trackHeight, duration: duration,
-        mimeType: mimeType, type: .video) : nil
+        mimeType: mimeType, type: .video, lastModified: lastModified) : nil
   }
 
   private func getThumbnailPath(for url: URL) -> URL {
@@ -628,10 +645,11 @@ class ShareViewController: UIViewController {
     var duration: Double?  // video duration in milliseconds
     var mimeType: String
     var type: SharedMediaType
+    var lastModified: Double?  // last modification timestamp in milliseconds
 
     init(
       path: String, thumbnail: String?, fileName: String, fileSize: Int?, width: Int?, height: Int?,
-      duration: Double?, mimeType: String, type: SharedMediaType
+      duration: Double?, mimeType: String, type: SharedMediaType, lastModified: Double? = nil
     ) {
       self.path = path
       self.thumbnail = thumbnail
@@ -642,6 +660,7 @@ class ShareViewController: UIViewController {
       self.duration = duration
       self.mimeType = mimeType
       self.type = type
+      self.lastModified = lastModified
     }
   }
 
