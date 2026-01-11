@@ -109,17 +109,6 @@ class ExpoShareIntentModule : Module() {
                 mediaDuration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toInt().toString() ?: null
             }
 
-            // If lastModified wasn't available from cursor, try to get it from the copied file
-            if (lastModified == null) {
-                val filePath = instance?.getAbsolutePath(uri)
-                if (filePath != null) {
-                    val file = File(filePath)
-                    if (file.exists() && file.lastModified() > 0) {
-                        lastModified = file.lastModified().toString()
-                    }
-                }
-            }
-
             return mapOf(
                     "contentUri" to uri.toString(),
                     "filePath" to instance?.getAbsolutePath(uri),
